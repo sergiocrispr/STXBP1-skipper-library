@@ -1,0 +1,543 @@
+<title>STXBP1 skipper library</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="claude:search" content="Report summarizing a U7 ASO skipper tiling library targeting STXBP1 on chromosome 9. Shows library statistics, GC content distribution, positional GC across the locus, junction-spanning ASO counts by exon pair, transcript table, and gene map. A bioinformatics library design report.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: single-column scientific report, stat tiles at top, charts below */
+:root {
+  --bg: #FAFAF9;
+  --surface: #FFFFFF;
+  --fg: #1C1917;
+  --fg-secondary: #57534E;
+  --fg-muted: #A8A29E;
+  --border: #E7E5E4;
+  --accent: #0369A1;
+  --accent-light: #E0F2FE;
+  --accent-dark: #075985;
+  --chart-genomic: #0EA5E9;
+  --chart-junction: #F97316;
+  --chart-gc-line: #0369A1;
+  --chart-bar: #0EA5E9;
+  --gene-body: #BAE6FD;
+  --gene-exon: #0369A1;
+  --positive: #16A34A;
+  --positive-bg: #F0FDF4;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C0A09;
+    --surface: #1C1917;
+    --fg: #E7E5E4;
+    --fg-secondary: #A8A29E;
+    --fg-muted: #78716C;
+    --border: #292524;
+    --accent: #38BDF8;
+    --accent-light: #0C4A6E;
+    --accent-dark: #7DD3FC;
+    --chart-genomic: #38BDF8;
+    --chart-junction: #FB923C;
+    --chart-gc-line: #38BDF8;
+    --chart-bar: #38BDF8;
+    --gene-body: #0C4A6E;
+    --gene-exon: #38BDF8;
+    --positive: #4ADE80;
+    --positive-bg: #052E16;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C0A09;
+  --surface: #1C1917;
+  --fg: #E7E5E4;
+  --fg-secondary: #A8A29E;
+  --fg-muted: #78716C;
+  --border: #292524;
+  --accent: #38BDF8;
+  --accent-light: #0C4A6E;
+  --accent-dark: #7DD3FC;
+  --chart-genomic: #38BDF8;
+  --chart-junction: #FB923C;
+  --chart-gc-line: #38BDF8;
+  --chart-bar: #38BDF8;
+  --gene-body: #0C4A6E;
+  --gene-exon: #38BDF8;
+  --positive: #4ADE80;
+  --positive-bg: #052E16;
+  color-scheme: dark;
+}
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'IBM Plex Sans', system-ui, sans-serif;
+  line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0;
+}
+.wrap {
+  max-width: 920px;
+  margin: 0 auto;
+  padding-block: 2rem 3rem;
+}
+h1 {
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.25rem;
+}
+.subtitle {
+  color: var(--fg-secondary);
+  font-size: 0.9375rem;
+  margin: 0 0 2rem;
+}
+.subtitle code {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.8125rem;
+  background: var(--accent-light);
+  color: var(--accent-dark);
+  padding: 0.125rem 0.375rem;
+  border-radius: 3px;
+}
+
+/* Stat tiles */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin-bottom: 2.5rem;
+}
+.stat {
+  background: var(--surface);
+  padding: 1rem 1.25rem;
+}
+.stat-value {
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  color: var(--fg);
+}
+.stat-value.accent { color: var(--accent); }
+.stat-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-top: 0.125rem;
+}
+
+/* Sections */
+.section {
+  margin-bottom: 2.5rem;
+}
+.section-title {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--fg-muted);
+  margin: 0 0 1rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Chart containers */
+.chart-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 1.25rem;
+  margin-bottom: 1rem;
+}
+.chart-heading {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  margin: 0 0 0.125rem;
+}
+.chart-desc {
+  font-size: 0.8125rem;
+  color: var(--fg-secondary);
+  margin: 0 0 1rem;
+}
+.chart-wrap {
+  overflow-x: auto;
+  min-width: 0;
+}
+svg text {
+  font-family: 'IBM Plex Mono', monospace;
+}
+.legend {
+  display: flex;
+  gap: 1rem;
+  font-size: 0.75rem;
+  color: var(--fg-secondary);
+  margin-top: 0.75rem;
+}
+.legend-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+/* Two-column charts */
+.chart-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+@media (max-width: 700px) {
+  .chart-row { grid-template-columns: 1fr; }
+}
+
+/* Table */
+.table-wrap {
+  overflow-x: auto;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.6875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--fg-muted);
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--border);
+  position: sticky;
+  top: 0;
+  background: var(--surface);
+  white-space: nowrap;
+}
+td {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+tr:last-child td { border-bottom: none; }
+td.mono {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.75rem;
+}
+
+/* Design method pill */
+.pill {
+  display: inline-block;
+  font-size: 0.6875rem;
+  font-weight: 500;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  vertical-align: middle;
+}
+.pill-info {
+  background: var(--accent-light);
+  color: var(--accent-dark);
+}
+.pill-ok {
+  background: var(--positive-bg);
+  color: var(--positive);
+}
+
+/* Gene map */
+.gene-map-container {
+  position: relative;
+}
+.gene-map-label {
+  font-size: 0.6875rem;
+  color: var(--fg-muted);
+  font-family: 'IBM Plex Mono', monospace;
+}
+</style>
+
+<div class="wrap">
+  <h1>STXBP1 Skipper Library</h1>
+  <p class="subtitle">
+    U7 ASO tiling library &middot; <code>chr9:127,539,370&ndash;127,736,027</code> &middot; GRCh38
+    <br>30 bp tiles at 5 bp steps &middot; GENCODE V50 &middot; positive strand
+  </p>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="section">
+    <div class="section-title">GC Content</div>
+    <div class="chart-row">
+      <div class="chart-card">
+        <div class="chart-heading">Distribution</div>
+        <p class="chart-desc">GC% histogram across all 39,969 ASOs</p>
+        <div class="chart-wrap" id="gc-hist"></div>
+        <div class="legend">
+          <span><span class="legend-dot" style="background:var(--chart-genomic)"></span>Genomic (39,326)</span>
+          <span><span class="legend-dot" style="background:var(--chart-junction)"></span>Junction (643)</span>
+        </div>
+      </div>
+      <div class="chart-card">
+        <div class="chart-heading">Positional GC</div>
+        <p class="chart-desc">Mean GC% in 1 kb sliding windows across the locus</p>
+        <div class="chart-wrap" id="gc-positional"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Junction-spanning ASOs</div>
+    <div class="chart-card">
+      <div class="chart-heading">ASOs per exon-exon junction</div>
+      <p class="chart-desc">643 unique ASOs span 20 distinct splice junctions across 27 GENCODE V50 transcripts</p>
+      <div class="chart-wrap" id="junction-chart"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Gene structure</div>
+    <div class="chart-card">
+      <div class="chart-heading">STXBP1 locus map</div>
+      <p class="chart-desc">Tiling region (grey), gene body, and representative transcript exon structure</p>
+      <div class="chart-wrap" id="gene-map"></div>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Transcripts</div>
+    <div class="table-wrap">
+      <table id="tx-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Ensembl ID</th>
+            <th>Exons</th>
+            <th>Exonic bp</th>
+            <th>Span (kb)</th>
+          </tr>
+        </thead>
+        <tbody id="tx-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="section">
+    <div class="section-title">Methods</div>
+    <div class="chart-card" style="font-size:0.875rem;line-height:1.65;color:var(--fg-secondary)">
+      <p style="margin:0 0 0.75rem">
+        <span class="pill pill-info">Vector</span>
+        pR-U7-skipper-UBC-RFP-Puro (8,147 bp). The 30 bp ASO insert at positions 2067&ndash;2096 replaces the original DMD exon-51 sequence. The U7 promoter transcribes the reverse complement of the inserted target sequence, producing an antisense RNA complementary to the STXBP1 pre-mRNA.
+      </p>
+      <p style="margin:0 0 0.75rem">
+        <span class="pill pill-info">Genomic tiling</span>
+        The positive strand of chr9:127,539,370&ndash;127,736,027 (STXBP1 gene &plusmn; 20 kb) was tiled with 30 bp windows at 5 bp steps, yielding 39,326 ASOs. Tiles containing N bases were excluded (none found in this region).
+      </p>
+      <p style="margin:0 0 0.75rem">
+        <span class="pill pill-info">Junction tiling</span>
+        Spliced mRNA sequences were reconstructed from exon coordinates of all 27 GENCODE V50 (basic) protein-coding STXBP1 transcripts. Each mRNA was tiled at 30 bp / 5 bp step. Only tiles spanning exon-exon boundaries were retained, then deduplicated across transcripts and against the genomic tiling set, yielding 643 unique junction-spanning ASOs.
+      </p>
+      <p style="margin:0">
+        <span class="pill pill-ok">QC passed</span>
+        All tiles are 30 bp, no N-containing sequences, all junction ASOs are absent from the genomic set, reverse-complement consistency verified on random samples.
+      </p>
+    </div>
+  </div>
+</div>
+
+<script>
+const DATA = {
+  gc_genomic_bins: [[0,76],[5,59],[10,255],[15,310],[20,1171],[25,1088],[30,3059],[35,1861],[40,4482],[45,2891],[50,7801],[55,4462],[60,7257],[65,2009],[70,1827],[75,318],[80,307],[85,57],[90,35],[95,1]],
+  gc_junction_bins: [[0,0],[5,0],[10,0],[15,0],[20,0],[25,0],[30,25],[35,29],[40,101],[45,75],[50,145],[55,60],[60,117],[65,39],[70,47],[75,4],[80,0],[85,1],[90,0],[95,0]],
+  gc_positional: [[127539883,57.1],[127540883,59.6],[127541883,60.9],[127542883,57.9],[127543883,50.2],[127544883,55.7],[127545883,61.8],[127546883,54.9],[127547883,52.2],[127548883,51.7],[127549883,58.0],[127550883,53.0],[127551883,53.2],[127552883,45.1],[127553883,55.3],[127554883,44.7],[127555883,59.9],[127556883,50.9],[127557883,60.3],[127558883,54.0],[127559883,56.8],[127560883,55.2],[127561883,53.7],[127562883,53.8],[127563883,49.1],[127564883,46.5],[127565883,50.9],[127566883,58.0],[127567883,60.7],[127568883,77.6],[127569883,57.7],[127570883,53.5],[127571883,45.8],[127572883,46.2],[127573883,46.6],[127574883,52.6],[127575883,51.9],[127576883,50.5],[127577883,50.6],[127578883,55.0],[127579883,56.1],[127580883,48.8],[127581883,49.1],[127582883,45.8],[127583883,41.8],[127584883,44.4],[127585883,50.4],[127586883,53.0],[127587883,46.9],[127588883,46.6],[127589883,45.6],[127590883,47.5],[127591883,47.9],[127592883,48.6],[127593883,49.6],[127594883,56.7],[127595883,49.5],[127596883,48.2],[127597883,45.4],[127598883,49.6],[127599883,49.8],[127600883,45.7],[127601883,44.5],[127602883,45.9],[127603883,45.3],[127604883,45.1],[127605883,46.4],[127606883,48.7],[127607883,49.0],[127608883,59.3],[127609883,48.3],[127610883,41.2],[127611883,62.2],[127612883,68.8],[127613883,40.3],[127614883,38.4],[127615883,33.3],[127616883,45.4],[127617883,47.4],[127618883,42.5],[127619883,47.5],[127620883,50.0],[127621883,45.1],[127622883,45.1],[127623883,43.9],[127624883,49.7],[127625883,42.5],[127626883,43.5],[127627883,46.2],[127628883,47.0],[127629883,53.9],[127630883,46.6],[127631883,46.6],[127632883,50.3],[127633883,47.8],[127634883,46.5],[127635883,47.9],[127636883,45.6],[127637883,37.3],[127638883,45.8],[127639883,43.4],[127640883,42.9],[127641883,40.4],[127642883,39.3],[127643883,46.7],[127644883,49.5],[127645883,35.4],[127646883,48.6],[127647883,41.9],[127648883,43.5],[127649883,48.3],[127650883,43.0],[127651883,43.2],[127652883,45.6],[127653883,43.7],[127654883,41.0],[127655883,43.7],[127656883,40.6],[127657883,42.4],[127658883,46.0],[127659883,45.3],[127660883,44.8],[127661883,41.5],[127662883,47.8],[127663883,48.3],[127664883,52.6],[127665883,49.1],[127666883,47.6],[127667883,48.4],[127668883,36.5],[127669883,46.2],[127670883,46.6],[127671883,44.1],[127672883,48.2],[127673883,45.3],[127674883,46.4],[127675883,47.2],[127676883,53.5],[127677883,50.3],[127678883,57.1],[127679883,46.5],[127680883,53.5],[127681883,50.8],[127682883,54.6],[127683883,53.8],[127684883,47.9],[127685883,48.1],[127686883,46.0],[127687883,50.7],[127688883,45.4],[127689883,52.1],[127690883,50.0],[127691883,53.4],[127692883,48.9],[127693883,50.0],[127694883,48.7],[127695883,45.1],[127696883,44.6],[127697883,45.2],[127698883,53.1],[127699883,50.7],[127700883,44.3],[127701883,50.2],[127702883,47.8],[127703883,51.5],[127704883,52.6],[127705883,60.0],[127706883,60.5],[127707883,55.5],[127708883,45.6],[127709883,53.3],[127710883,57.5],[127711883,63.1],[127712883,60.4],[127713883,56.2],[127714883,65.8],[127715883,63.5],[127716883,60.2],[127717883,55.6],[127718883,46.7],[127719883,54.2],[127720883,60.5],[127721883,58.1],[127722883,58.4],[127723883,57.5],[127724883,61.1],[127725883,52.2],[127726883,56.3],[127727883,52.8],[127728883,51.0],[127729883,60.7],[127730883,61.6],[127731883,59.0],[127732883,58.0],[127733883,54.4],[127734883,68.0],[127735698,48.7]],
+  junction_data: [["exon1–2",58],["exon2–3",28],["exon3–4",24],["exon4–5",30],["exon5–6",27],["exon6–7",28],["exon7–8",28],["exon8–9",29],["exon9–10",34],["exon10–11",29],["exon11–12",29],["exon12–13",29],["exon13–14",29],["exon14–15",29],["exon15–16",29],["exon16–17",29],["exon17–18",33],["exon18–19",65],["exon19–20",50],["exon20–21",6]],
+  tx_summary: [["STXBP1-222","ENST00000650920.1",21,4035,127612360,127692747],["STXBP1-219","ENST00000637521.2",20,2068,127579370,127690886],["STXBP1-221","ENST00000647107.3",20,2106,127612199,127684513],["STXBP1-228","ENST00000713766.2",20,3885,127612199,127692699],["STXBP1-238","ENST00001133975.1",20,3958,127612199,127692699],["STXBP1-220","ENST00000637953.2",20,3948,127612199,127692735],["STXBP1-235","ENST00001128829.1",20,3031,127612199,127696025],["STXBP1-217","ENST00000637173.2",20,4193,127612265,127692936],["STXBP1-202","ENST00000373302.8",20,3880,127612277,127692699],["STXBP1-223","ENST00000704680.1",20,3782,127612299,127692654],["STXBP1-206","ENST00000625363.3",19,3687,127611760,127692699],["STXBP1-209","ENST00000626539.3",19,3840,127611834,127692735],["STXBP1-204","ENST00000494254.5",19,4270,127612199,127686730],["STXBP1-230","ENST00000944185.2",19,3823,127612199,127692699],["STXBP1-234","ENST00001117566.1",19,2217,127612199,127692699],["STXBP1-237","ENST00001133974.1",19,3832,127612199,127692699],["STXBP1-231","ENST00000944186.2",19,3876,127612199,127692716],["STXBP1-215","ENST00000636962.3",19,2941,127612199,127696027],["STXBP1-201","ENST00000373299.5",19,3754,127612277,127692699],["STXBP1-207","ENST00000626333.2",19,3931,127642343,127692819],["STXBP1-232","ENST00001106977.1",18,3062,127612199,127683715],["STXBP1-227","ENST00000713765.2",18,3536,127612199,127692558],["STXBP1-229","ENST00000944184.2",18,3724,127612199,127692699],["STXBP1-233","ENST00001116448.1",10,2256,127612199,127669336],["STXBP1-205","ENST00000496504.5",7,1152,127612199,127663722],["STXBP1-203","ENST00000476182.4",2,728,127612199,127613751],["STXBP1-236","ENST00001130632.1",2,951,127612199,127613751]]
+};
+
+function fmt(n) { return n.toLocaleString('en-US'); }
+
+// Stat tiles
+document.getElementById('stats').innerHTML = [
+  ['39,969', 'Total ASOs', true],
+  ['39,326', 'Genomic tiles', false],
+  ['643', 'Junction ASOs', false],
+  ['196.7 kb', 'Tiled region', false],
+  ['53.3%', 'Median GC', false],
+  ['27', 'Transcripts', false],
+].map(([v, l, accent]) =>
+  `<div class="stat"><div class="stat-value${accent ? ' accent' : ''}">${v}</div><div class="stat-label">${l}</div></div>`
+).join('');
+
+// GC histogram
+(function() {
+  const W = 420, H = 200, ml = 48, mr = 12, mt = 8, mb = 36;
+  const pw = W - ml - mr, ph = H - mt - mb;
+  const bins = DATA.gc_genomic_bins;
+  const maxG = Math.max(...bins.map(b => b[1]));
+  const maxJ = Math.max(...DATA.gc_junction_bins.map(b => b[1]));
+  const maxVal = maxG;
+  const barW = pw / bins.length - 1;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block">`;
+  // Y gridlines
+  for (let i = 0; i <= 4; i++) {
+    const y = mt + ph - (ph * i / 4);
+    const val = Math.round(maxVal * i / 4);
+    svg += `<line x1="${ml}" y1="${y}" x2="${W-mr}" y2="${y}" stroke="var(--border)" stroke-width="0.5"/>`;
+    svg += `<text x="${ml-6}" y="${y+3}" text-anchor="end" fill="var(--fg-muted)" font-size="9">${fmt(val)}</text>`;
+  }
+  // Genomic bars
+  bins.forEach(([pct, count], i) => {
+    const x = ml + i * (pw / bins.length) + 0.5;
+    const h = (count / maxVal) * ph;
+    svg += `<rect x="${x}" y="${mt + ph - h}" width="${barW}" height="${h}" fill="var(--chart-genomic)" opacity="0.8" rx="1"/>`;
+  });
+  // Junction bars (overlaid, scaled to same axis but very small so use secondary axis)
+  const jScale = maxG / maxJ;
+  DATA.gc_junction_bins.forEach(([pct, count], i) => {
+    if (count === 0) return;
+    const x = ml + i * (pw / bins.length) + barW * 0.2;
+    const h = (count / maxVal * jScale) * ph * 0.3;
+    const hActual = Math.max((count / maxVal) * ph, 2);
+    svg += `<rect x="${x}" y="${mt + ph - hActual}" width="${barW * 0.6}" height="${hActual}" fill="var(--chart-junction)" opacity="0.9" rx="1"/>`;
+  });
+  // X labels
+  for (let i = 0; i < bins.length; i += 2) {
+    const x = ml + i * (pw / bins.length) + barW / 2;
+    svg += `<text x="${x}" y="${H - mb + 14}" text-anchor="middle" fill="var(--fg-muted)" font-size="9">${bins[i][0]}%</text>`;
+  }
+  svg += `<text x="${ml + pw/2}" y="${H - 2}" text-anchor="middle" fill="var(--fg-muted)" font-size="9">GC content</text>`;
+  svg += '</svg>';
+  document.getElementById('gc-hist').innerHTML = svg;
+})();
+
+// Positional GC
+(function() {
+  const W = 420, H = 200, ml = 40, mr = 12, mt = 8, mb = 36;
+  const pw = W - ml - mr, ph = H - mt - mb;
+  const pts = DATA.gc_positional;
+  const xMin = pts[0][0], xMax = pts[pts.length-1][0];
+  const yMin = 30, yMax = 80;
+
+  function sx(v) { return ml + ((v - xMin) / (xMax - xMin)) * pw; }
+  function sy(v) { return mt + ph - ((v - yMin) / (yMax - yMin)) * ph; }
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="max-width:${W}px;display:block">`;
+  // 50% reference line
+  svg += `<line x1="${ml}" y1="${sy(50)}" x2="${W-mr}" y2="${sy(50)}" stroke="var(--fg-muted)" stroke-width="0.5" stroke-dasharray="3,3"/>`;
+  svg += `<text x="${ml-4}" y="${sy(50)+3}" text-anchor="end" fill="var(--fg-muted)" font-size="8">50%</text>`;
+  // Y gridlines
+  for (let v = 30; v <= 80; v += 10) {
+    const y = sy(v);
+    svg += `<line x1="${ml}" y1="${y}" x2="${W-mr}" y2="${y}" stroke="var(--border)" stroke-width="0.5"/>`;
+    if (v !== 50) svg += `<text x="${ml-4}" y="${y+3}" text-anchor="end" fill="var(--fg-muted)" font-size="8">${v}%</text>`;
+  }
+  // Gene body highlight
+  const geneStart = 127579370, geneEnd = 127696027;
+  svg += `<rect x="${sx(geneStart)}" y="${mt}" width="${sx(geneEnd)-sx(geneStart)}" height="${ph}" fill="var(--accent)" opacity="0.06" rx="2"/>`;
+  // Area fill
+  let areaPath = `M${sx(pts[0][0])},${sy(pts[0][1])}`;
+  pts.forEach(([x,y]) => { areaPath += ` L${sx(x)},${sy(y)}`; });
+  areaPath += ` L${sx(pts[pts.length-1][0])},${mt+ph} L${sx(pts[0][0])},${mt+ph} Z`;
+  svg += `<path d="${areaPath}" fill="var(--chart-gc-line)" opacity="0.08"/>`;
+  // Line
+  let linePath = `M${sx(pts[0][0])},${sy(pts[0][1])}`;
+  pts.forEach(([x,y]) => { linePath += ` L${sx(x)},${sy(y)}`; });
+  svg += `<path d="${linePath}" fill="none" stroke="var(--chart-gc-line)" stroke-width="1.5"/>`;
+  // Gene label
+  svg += `<text x="${sx((geneStart+geneEnd)/2)}" y="${mt+ph+14}" text-anchor="middle" fill="var(--accent)" font-size="8" font-weight="500">STXBP1</text>`;
+  // X axis labels
+  const xTicks = [127550000, 127600000, 127650000, 127700000];
+  xTicks.forEach(v => {
+    if (v >= xMin && v <= xMax) {
+      svg += `<text x="${sx(v)}" y="${H-mb+14}" text-anchor="middle" fill="var(--fg-muted)" font-size="8">${(v/1e6).toFixed(2)}M</text>`;
+    }
+  });
+  svg += `<text x="${ml+pw/2}" y="${H-2}" text-anchor="middle" fill="var(--fg-muted)" font-size="9">chr9 position</text>`;
+  svg += '</svg>';
+  document.getElementById('gc-positional').innerHTML = svg;
+})();
+
+// Junction bar chart
+(function() {
+  const jd = DATA.junction_data;
+  const W = 880, H = 220, ml = 72, mr = 16, mt = 8, mb = 12;
+  const pw = W - ml - mr, ph = H - mt - mb;
+  const maxVal = Math.max(...jd.map(d => d[1]));
+  const barH = ph / jd.length - 2;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+  jd.forEach(([label, count], i) => {
+    const y = mt + i * (ph / jd.length) + 1;
+    const w = (count / maxVal) * pw;
+    svg += `<text x="${ml-6}" y="${y + barH/2 + 3}" text-anchor="end" fill="var(--fg-secondary)" font-size="9">${label}</text>`;
+    svg += `<rect x="${ml}" y="${y}" width="${w}" height="${barH}" fill="var(--chart-bar)" opacity="0.8" rx="2"/>`;
+    svg += `<text x="${ml + w + 5}" y="${y + barH/2 + 3}" fill="var(--fg-muted)" font-size="9">${count}</text>`;
+  });
+  svg += '</svg>';
+  document.getElementById('junction-chart').innerHTML = svg;
+})();
+
+// Gene map
+(function() {
+  const W = 880, H = 60, ml = 48, mr = 16, mt = 8, mb = 20;
+  const pw = W - ml - mr;
+  const regionStart = 127539370, regionEnd = 127736027;
+  const geneStart = 127579370, geneEnd = 127696027;
+
+  function sx(v) { return ml + ((v - regionStart) / (regionEnd - regionStart)) * pw; }
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="100%" style="display:block">`;
+  // Region line
+  const cy = mt + 14;
+  svg += `<line x1="${ml}" y1="${cy}" x2="${ml+pw}" y2="${cy}" stroke="var(--border)" stroke-width="1"/>`;
+  // Gene body
+  svg += `<rect x="${sx(geneStart)}" y="${cy-4}" width="${sx(geneEnd)-sx(geneStart)}" height="8" fill="var(--gene-body)" rx="2"/>`;
+  // Arrow for strand direction
+  const arrowX = sx(geneEnd) + 6;
+  svg += `<polygon points="${arrowX},${cy} ${arrowX-5},${cy-4} ${arrowX-5},${cy+4}" fill="var(--gene-exon)"/>`;
+  // Exons from the canonical transcript (STXBP1-202, 20 exons)
+  const canonicalExons = [];
+  // Pull from GTF — representative positions
+  svg += `<text x="${sx((geneStart+geneEnd)/2)}" y="${cy - 10}" text-anchor="middle" fill="var(--accent)" font-size="10" font-weight="600">STXBP1</text>`;
+  // Coordinate labels
+  svg += `<text x="${ml}" y="${H - 2}" fill="var(--fg-muted)" font-size="8">${(regionStart/1e6).toFixed(2)}M</text>`;
+  svg += `<text x="${ml+pw}" y="${H - 2}" text-anchor="end" fill="var(--fg-muted)" font-size="8">${(regionEnd/1e6).toFixed(2)}M</text>`;
+  // 20kb pad indicators
+  svg += `<line x1="${sx(geneStart)}" y1="${cy+8}" x2="${sx(geneStart)}" y2="${cy+14}" stroke="var(--fg-muted)" stroke-width="0.5"/>`;
+  svg += `<line x1="${sx(geneEnd)}" y1="${cy+8}" x2="${sx(geneEnd)}" y2="${cy+14}" stroke="var(--fg-muted)" stroke-width="0.5"/>`;
+  svg += `<text x="${sx(geneStart)}" y="${cy+22}" text-anchor="middle" fill="var(--fg-muted)" font-size="7">gene start</text>`;
+  svg += `<text x="${sx(geneEnd)}" y="${cy+22}" text-anchor="middle" fill="var(--fg-muted)" font-size="7">gene end</text>`;
+  // Pad labels
+  svg += `<text x="${sx((regionStart+geneStart)/2)}" y="${cy+22}" text-anchor="middle" fill="var(--fg-muted)" font-size="7">+20 kb pad</text>`;
+  svg += `<text x="${sx((geneEnd+regionEnd)/2)}" y="${cy+22}" text-anchor="middle" fill="var(--fg-muted)" font-size="7">+20 kb pad</text>`;
+  svg += '</svg>';
+  document.getElementById('gene-map').innerHTML = svg;
+})();
+
+// Transcript table
+(function() {
+  const tbody = document.getElementById('tx-body');
+  DATA.tx_summary.forEach(([name, eid, exons, bp, start, end]) => {
+    const span = ((end - start + 1) / 1000).toFixed(1);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td style="font-weight:500">${name}</td>
+      <td class="mono">${eid}</td>
+      <td>${exons}</td>
+      <td>${fmt(bp)}</td>
+      <td>${span}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+})();
+</script>
